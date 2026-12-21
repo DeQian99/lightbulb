@@ -46,4 +46,8 @@
 - [读数映射与方法](docs/research/读数映射与方法.md)
 - [进度预览](docs/preview/index.html)
 - [第三方声明](THIRD_PARTY.md)
+- [素材格式规范](docs/素材格式规范.md)
+- [字体生成方法](docs/字体生成方法.md)
+- [读数候选地址表](docs/读数候选地址表.md)
+- [缺失文件对照表](docs/缺失文件对照表.md)
 - [文件作用索引](docs/文件作用索引.md)
