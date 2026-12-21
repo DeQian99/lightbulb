@@ -1,50 +1,49 @@
-# New shooting UI for Lumix S5 II
+# 松下 S5 II 新拍摄界面
 
-My fork of [LoredCast/lightbulb](https://github.com/LoredCast/lightbulb) (GPL-2.0). It injects my own shooting UI through the upstream zero-write RAM shell; the stock system and menus keep running underneath, value changes go through stock, exit or battery pull returns to stock.
+我基于 [LoredCast/lightbulb](https://github.com/LoredCast/lightbulb)（GPL-2.0）做的分叉。借它的零写入 RAM 壳子注入我自己的拍摄界面，原厂系统和菜单在下层照常跑，改值走原厂，退出或拔电池回原厂。
 
-I'm pausing. I don't have the energy for round after round of real-camera testing. The code, readout mappings, and method are all here — pick it up if you want. Daily-use progress is roughly 35%.
-
-[简体中文](README.zh-CN.md) | English
+我先暂停了。精力跟不上，真机一轮轮测太耗时间。代码、读数映射和方法都放这了，谁想接着做直接拿。日常可用大概 35%。
 
 > [!WARNING]
-> S5 II firmware **3.7** only. Read the [disclaimer (Chinese)](DISCLAIMER.zh-CN.md) first. Unofficial; use at your own risk.
+> 只对 S5 II 固件 **3.7**。先看[免责声明](DISCLAIMER.zh-CN.md)。非官方，风险自担。
 
-## Working
+## 现在能用的
 
-- Five live readouts: shutter, aperture, ISO, photo style (incl. Real Time LUT), colour temperature.
-- Q toggles the control centre; DISP toggles stock/new UI.
-- Power-cycling returns cleanly to stock; warm boot is off by default.
-- True-colour baked UI has run on the real rear screen; no more unconditional full-frame redraw while idle.
-- Unmapped items show `--`. No invented values.
+- 五项直读跟随：快门、光圈、ISO、照片格调（含实时 LUT）、色温 K。
+- Q 开关控制中心，方向键选卡；DISP 在原厂和新界面之间二态切换。
+- 关机再开干净回原厂，热启动默认关。
+- 真彩贴图界面上过真机后屏；静置不再每秒全帧重绘。
+- 没定位的都显 `--`，我不填假值。
 
-## Not done
+## 还没做的
 
-- Mode, exposure compensation, touch coordinates, auto ISO: unmapped.
-- Stock info and focus/detection boxes share the GR1 layer, so releasing the boxes overlaps information.
-- WB/ISO/EV secondary screens not drawn yet; changes go through stock.
-- Long-exposure encoding mapped to 4 s; beyond that and Bulb uncollected.
-- Power work done, no controlled comparison yet. Playback, portrait, level: not done.
+- 档位、曝光补偿、触摸坐标、自动 ISO 没定位。
+- 原厂信息和对焦/检测格子同在 GR1 层，放行格子就双套叠加。坐标定位、自绘替代前就这样。
+- WB/ISO/EV 二级界面没自绘，改值走原厂。
+- 长曝编码定位到 4 秒，5 秒以上和 B 门没采。
+- 耗电做过降耗，没做同条件对照。
+- 回看、竖屏、水平仪没做。
 
-## Not in this repo
+## 仓里没有的
 
-UI assets (`LBUI.BIN`, baked sprites/glyphs), raw logs, RAM snapshots. Make your own 960x640 assets or draw in-camera. Some build references are missing too — supply them or trim the target. Re-collect on your own camera to verify the mappings.
+界面素材（`LBUI.BIN`、烘焙精灵和字形）、原始日志、RAM 快照都不在仓里。接手要自己按 960×640 做素材，或者改机内绘制。构建引用也有缺的，缺什么补什么，或者删引用缩小目标。映射结论想复核，自己上真机采一轮。
 
-## If you continue
+## 接着做的话
 
-Order I'd suggest: mode and exposure compensation, then touch coordinates, then auto ISO, white-balance position, detection type, shots remaining, battery bars, orientation, long exposure/Bulb. Method: [readout mapping (Chinese)](docs/research/读数映射与方法.md).
+顺序我建议：先档位和曝光补偿，再触摸坐标，然后自动 ISO、白平衡挡位、检测种类、可拍张数、电量掉格、姿态、长曝/B 门。二级界面和自绘对焦框等坐标定位了再做。方法在[读数映射与方法](docs/research/读数映射与方法.md)。
 
-One variable at a time, hold 3 s. Stop on heat, abnormal drain, black screen, frozen values. Power off or exit before removing the card.
+每步只改一个变量，停满 3 秒。发热、掉电异常、黑屏、数值冻结就停。取卡前关机或退出，等写卡灯灭。
 
-## Dependencies
+## 依赖
 
-- Payload: clang, ld.lld, llvm-objcopy, llvm-objdump, make, python3.
-- USB script: `pyusb>=1.2`; Windows service mode may need a WinUSB driver.
-- Studio: CMake 3.22+, C++20, SDL3; Android also needs JDK/SDK/NDK.
+- 机内载荷：clang、ld.lld、llvm-objcopy、llvm-objdump、make、python3。
+- USB 脚本：`pyusb>=1.2`，Windows 服务模式可能要 WinUSB 驱动。
+- 手机/桌面端：CMake 3.22+、C++20、SDL3；Android 另需 JDK、SDK/NDK。
 
-## Links
+## 链接
 
-- [Disclaimer (Chinese)](DISCLAIMER.zh-CN.md)
-- [Readout mapping and method (Chinese)](docs/research/读数映射与方法.md)
-- [Progress preview](docs/preview/index.html)
-- [Third-party notices](THIRD_PARTY.md)
-- [File index (Chinese)](docs/文件作用索引.md)
+- [免责声明](DISCLAIMER.zh-CN.md)
+- [读数映射与方法](docs/research/读数映射与方法.md)
+- [进度预览](docs/preview/index.html)
+- [第三方声明](THIRD_PARTY.md)
+- [文件作用索引](docs/文件作用索引.md)
