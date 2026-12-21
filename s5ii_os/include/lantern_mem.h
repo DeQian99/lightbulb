@@ -1,0 +1,439 @@
+#ifndef LANTERN_MEM_H
+#define LANTERN_MEM_H
+
+#include <stdint.h>
+#include <stddef.h>
+
+/* ============================================================================
+ * Lumix Lightbulb OS v0.3 — Proven S5 II (MC8223 FW 3.7) Memory Map & HW Anchors
+ *
+ * Every DRAM region is strictly contained inside the live-proven 180 MiB idle
+ * shared_commem video ring [0x1_C27E_0000 .. 0x1_CDBE_0000] (L2[14], RWX) and
+ * its uncached alias [0x4_C27E_0000 .. 0x4_CDBE_0000] (L2[38]).
+ * Write checks: volatile as of now, no op 0x9C, no writes
+ * to 0x1FCF0400+ or 0x1FCF2230, zero op 0x48 reads in high ring.
+ * ============================================================================ */
+
+#define LANTERN_FW_ID_STR            "MC8223-FW3.7"
+#define LANTERN_VERSION_STR          "Lightbulb OS v1.9"
+#ifndef LANTERN_BUILD_SHA
+#define LANTERN_BUILD_SHA            "mc8223-fw37-v13p0"
+#endif
+#define LANTERN_SD_BIN_NAME          "\\BULB.TXT"
+#define LANTERN_CFG_SD_PATH          "\\DATA\\BULBCFG.TXT"
+#define LANTERN_CFG_ROOT_PATH        "\\BULBCFG.TXT" /* only on cards without a DATA folder */
+#define LANTERN_LOADER_MAGIC_U32     0xD2805A0BU /* first word of lantern_loader_payload.bin */
+
+/* Proven idle video ring outer bounds */
+#define LANTERN_RING_START           0x1C27E0000UL
+#define LANTERN_RING_END             0x1CDBE0000UL
+#define LANTERN_UNCACHED_DELTA       0x300000000UL
+
+/* --- Partitioned DRAM regions (verified disjoint by _Static_assert + verify_layout.py) --- */
+#define LANTERN_SCRATCH_BASE         0x1C27E0000UL  /* 28 MiB scratch window (HUD assets) */
+#define LANTERN_SCRATCH_SIZE         0x01C00000UL   /* ends 0x1_C43E_0000 (+128 KiB guard gap) */
+
+#define LANTERN_IMAGE_BASE           0x1C4400000UL  /* 4 MiB slot (Stage-1 loader cap = 3 MiB) */
+#define LANTERN_IMAGE_SLOT_SIZE      0x00400000UL   /* ends 0x1_C480_0000 */
+#define LANTERN_LOADER_MAX_BYTES     0x00300000UL   /* 3 MiB Stage-1 DFS read cap */
+
+#define LANTERN_STACK_BASE           0x1C4800000UL  /* 4 MiB stacks (kernel + task) */
+#define LANTERN_STACK_SIZE           0x00400000UL   /* ends 0x1_C4C0_0000 */
+#define LANTERN_STACK_TOP            0x1C4BFFFF0UL
+
+#define LANTERN_KHEAP_BASE           0x1C4C00000UL  /* 8 MiB resident kernel heap */
+#define LANTERN_KHEAP_SIZE           0x00800000UL   /* ends 0x1_C540_0000 */
+
+#define LANTERN_DATASET_BASE         0x1C5400000UL  /* 16 MiB former dataset store, layout kept (batch D) */
+#define LANTERN_DATASET_SIZE         0x01000000UL   /* ends 0x1_C640_0000 */
+
+#define LANTERN_SAMPLE_RING_BASE     0x1C6400000UL  /* 4 MiB active capture job sample ring */
+#define LANTERN_SAMPLE_RING_SIZE     0x00400000UL   /* ends 0x1_C680_0000 */
+
+#define LANTERN_EXPORT_BASE          0x1C6800000UL  /* 8 MiB export assembly staging buffer */
+#define LANTERN_EXPORT_SIZE          0x00800000UL   /* ends 0x1_C700_0000 */
+
+#define LANTERN_ARENA_BASE           0x1C7000000UL  /* 28 MiB reclaimable arena (malloc pool) */
+#define LANTERN_ARENA_SIZE           0x01C00000UL   /* ends 0x1_C8C0_0000 */
+
+/* Uncached telemetry / log / USB command / IPC pages (host reads via op 0x75 ONLY!) */
+#define LANTERN_LOG_CACHED           0x1C8C00000UL
+#define LANTERN_LOG_UNCACHED         0x4C8C00000UL  /* 56 KiB ASCII log ring */
+#define LANTERN_LOG_SIZE             0x0000E000UL
+
+#define LANTERN_STATUS_CACHED        0x1C8C0F000UL
+#define LANTERN_STATUS_UNCACHED      0x4C8C0F000UL  /* 256 B status page */
+#define LANTERN_STATUS_SIZE          0x00000100UL
+
+#define LANTERN_CMD_CACHED           0x1C8C0F100UL
+#define LANTERN_CMD_UNCACHED         0x4C8C0F100UL  /* 3,840 B USB RIG! command page */
+#define LANTERN_CMD_SIZE             0x00000F00UL
+
+#define LANTERN_IPC_CACHED           0x1C8C10000UL
+#define LANTERN_IPC_UNCACHED         0x4C8C10000UL  /* 256 KiB cross-context IPC */
+#define LANTERN_IPC_SIZE             0x00040000UL   /* ends 0x1_C8C5_0000 */
+
+#define LANTERN_DISP_BACKBUF_BASE    0x1C8C50000UL  /* 1 MiB offscreen CLUT8 shadow + prev_fb */
+#define LANTERN_DISP_BACKBUF_SIZE    0x00100000UL   /* ends 0x1_C8D5_0000 (+64 KiB guard) */
+
+#define LANTERN_FRAME_POOL_BASE      0x1C8D60000UL  /* 71 MiB DMA-safe capture/snapshot staging window (layout kept) */
+#define LANTERN_FRAME_POOL_SIZE      0x04700000UL   /* ends 0x1_CD46_0000 */
+
+/* Private scanout memory after the frame pool (7.5 MiB, to the end of the video ring), which the
+ * firmware never knows about. Shared by two display modes that are never on together:
+ *   - stable display: three 960x640 ARGB8888 buffers for display plane 0x15 (kern_disp_plane.c)
+ *   - own GR0 experiment (Display Probe): one stock-sized Port-2 buffer at the start */
+#define LANTERN_DISP_SCAN_BASE       0x1CD460000UL
+#define LANTERN_DISP_SCAN_SIZE       0x00780000UL   /* ends 0x1_CDBE_0000 = LANTERN_RING_END */
+
+#define LANTERN_DISP_PLANE_W         960U
+#define LANTERN_DISP_PLANE_H         640U
+#define LANTERN_DISP_PLANE_PITCH     (LANTERN_DISP_PLANE_W * 4U)                       /* 3840 B */
+#define LANTERN_DISP_PLANE_BUF_SIZE  0x00258000UL   /* 960 x 640 x 4 */
+#define LANTERN_DISP_PLANE_BUFS      3U
+#define LANTERN_DISP_PLANE_BASE      LANTERN_DISP_SCAN_BASE                            /* ends 0x1_CDB6_8000 */
+
+#define LANTERN_DISP_OWN_BASE        LANTERN_DISP_SCAN_BASE
+#define LANTERN_DISP_OWN_SIZE        0x00130000UL   /* = S5II_PORT2_BUF_STRIDE */
+
+/* Compile-time layout disjointness and bounds assertions */
+_Static_assert(LANTERN_SCRATCH_BASE >= LANTERN_RING_START, "scratch below video ring");
+_Static_assert(LANTERN_SCRATCH_BASE + LANTERN_SCRATCH_SIZE <= LANTERN_IMAGE_BASE, "scratch overlaps image");
+_Static_assert(LANTERN_IMAGE_BASE + LANTERN_IMAGE_SLOT_SIZE <= LANTERN_STACK_BASE, "Image overlaps stack");
+_Static_assert(LANTERN_STACK_BASE + LANTERN_STACK_SIZE <= LANTERN_KHEAP_BASE, "Stack overlaps kheap");
+_Static_assert(LANTERN_KHEAP_BASE + LANTERN_KHEAP_SIZE <= LANTERN_DATASET_BASE, "kheap overlaps dataset");
+_Static_assert(LANTERN_DATASET_BASE + LANTERN_DATASET_SIZE <= LANTERN_SAMPLE_RING_BASE, "dataset overlaps sample ring");
+_Static_assert(LANTERN_SAMPLE_RING_BASE + LANTERN_SAMPLE_RING_SIZE <= LANTERN_EXPORT_BASE, "sample ring overlaps export");
+_Static_assert(LANTERN_EXPORT_BASE + LANTERN_EXPORT_SIZE <= LANTERN_ARENA_BASE, "export overlaps arena");
+_Static_assert(LANTERN_ARENA_BASE + LANTERN_ARENA_SIZE <= LANTERN_LOG_CACHED, "arena overlaps log");
+_Static_assert(LANTERN_LOG_CACHED + LANTERN_LOG_SIZE <= LANTERN_STATUS_CACHED, "log overlaps status");
+_Static_assert(LANTERN_STATUS_CACHED + LANTERN_STATUS_SIZE <= LANTERN_CMD_CACHED, "status overlaps cmd");
+_Static_assert(LANTERN_CMD_CACHED + LANTERN_CMD_SIZE <= LANTERN_IPC_CACHED, "cmd overlaps ipc");
+_Static_assert(LANTERN_IPC_CACHED + LANTERN_IPC_SIZE <= LANTERN_DISP_BACKBUF_BASE, "ipc overlaps disp backbuf");
+_Static_assert(LANTERN_DISP_BACKBUF_BASE + LANTERN_DISP_BACKBUF_SIZE <= LANTERN_FRAME_POOL_BASE, "backbuf overlaps frame pool");
+_Static_assert(LANTERN_FRAME_POOL_BASE + LANTERN_FRAME_POOL_SIZE <= LANTERN_RING_END, "frame pool exceeds video ring");
+_Static_assert(LANTERN_FRAME_POOL_BASE + LANTERN_FRAME_POOL_SIZE <= LANTERN_DISP_SCAN_BASE, "frame pool overlaps scanout memory");
+_Static_assert(LANTERN_DISP_SCAN_BASE + LANTERN_DISP_SCAN_SIZE <= LANTERN_RING_END, "scanout memory exceeds video ring");
+_Static_assert(LANTERN_DISP_PLANE_BUF_SIZE == (unsigned long)LANTERN_DISP_PLANE_PITCH * LANTERN_DISP_PLANE_H, "plane buffer size");
+_Static_assert(LANTERN_DISP_PLANE_BASE + LANTERN_DISP_PLANE_BUFS * LANTERN_DISP_PLANE_BUF_SIZE <= LANTERN_DISP_SCAN_BASE + LANTERN_DISP_SCAN_SIZE, "plane buffers exceed scanout memory");
+_Static_assert(LANTERN_DISP_OWN_BASE + LANTERN_DISP_OWN_SIZE <= LANTERN_DISP_SCAN_BASE + LANTERN_DISP_SCAN_SIZE, "own GR0 buffer exceeds scanout memory");
+_Static_assert((LANTERN_DISP_PLANE_BASE & 0xFFFUL) == 0UL, "plane buffers must be page aligned");
+
+/* ============================================================================
+ * Proven Hardware Addresses (MC8223 FW 3.7 — strictly verified)
+ * ============================================================================ */
+
+/* Timing: CNTVCT_EL0 is proven 24.0 MHz (T8 live-verified) */
+#define S5II_CNTVCT_HZ               24000000UL
+#define S5II_TICKS_PER_MS            24000UL
+#define S5II_TICKS_PER_US            24UL
+
+/* Port-2 CLUT8 Display Hardware Buffers (A/B/C triple buffer) */
+#define S5II_PORT2_BASE_A            0x123B9E000UL
+#define S5II_PORT2_BUF_STRIDE        0x00130000UL
+#define S5II_PORT2_NUM_BUFS          3
+#define S5II_PORT2_PITCH             1280
+#define S5II_PORT2_WIN_W             720
+#define S5II_PORT2_WIN_H             480
+#define S5II_PORT2_TRANSPARENT       0xFA
+
+/* OSAL DISP Pipe-0/1 GR1+GR2 hide/restore API (OSAL tasks only!) */
+#define S5II_DISP_SET_MASK_VA        0x11DA3ED30UL
+#define S5II_DISP_REQ_MASKS_VA       0x117CE18C0UL
+#define S5II_DISP_EFF_MASKS_VA       0x117CE18E0UL
+#define S5II_DISP_MASK_GR1           0x00000010U
+#define S5II_DISP_MASK_GR2           0x00000020U
+#define S5II_DISP_MASK_HUD_OVERLAY   (S5II_DISP_MASK_GR1 | S5II_DISP_MASK_GR2)
+
+/* Panasonic's per-display layer vote table (FW 3.7, research 2026-12-07).
+ * set_mask (above) has a single caller, 0x11CE2F270, and that is reached only
+ * through the vote setter 0x11CE2F6C0(disp, slot, vote, cb) (167 call sites):
+ * it stores votes[disp*20 + slot] = vote, ANDs the 20 slots and calls set_mask
+ * when the result changes. A layer is shown only if every slot allows it.
+ * Vote bit 3 -> mask 0x10 (GR1), bit 2 -> 0x20 (GR2), bit 0 -> 0x04 (GR0, the
+ * Port-2 OSD Lightbulb draws in). Slot 19 is never named by FW 3.7 code, so a
+ * vote there keeps GR1/GR2 off through every later Panasonic layer change
+ * instead of re-hiding after each one. Display index == DISP pipe (0..3). */
+#define S5II_DISP_LAYER_VOTE_VA      0x11CE2F6C0UL
+#define S5II_DISP_LAYER_VOTE_SIG0    0xA9BD53F3U   /* stp x19, x20, [sp, #-0x30]! */
+#define S5II_DISP_LAYER_VOTE_SIG3    0x12001C55U   /* and w21, w2, #0xff */
+#define S5II_DISP_LAYER_VOTE_TBL_LIT 0x11CE2F688UL /* literal holding the table address */
+#define S5II_DISP_LAYER_VOTES_VA     0x115CF2870UL /* 4 displays x 20 slots, u8 */
+#define S5II_DISP_LAYER_DISPLAYS     4U
+#define S5II_DISP_LAYER_SLOTS        20U
+#define S5II_DISP_LAYER_VOTE_SLOT    19U
+#define S5II_DISP_VOTE_ALLOW_ALL     0xFFU
+#define S5II_DISP_VOTE_HIDE_GR1_GR2  0xF3U
+
+/* Display plane 0x15 (GR2), the firmware's full-screen image layer (FW 3.7, research 2026-12-12,
+ * research/notes/display/s5ii_plane15_stable_display.md). The stock routine 0x11F053C90 shows an image on
+ * it: descriptor {disp, 0x15, buffer (VA + 12 GiB), pitch, x 0, y 0, 960, 640, 0} for the LCD
+ * (disp 0), votes slot 9 |= 4 and calls the high-level set-descriptor 0x11CE30720(desc, 0). The
+ * plane is ARGB8888 (the stock screenshot reads it as B,G,R,A bytes) and is scanned out at its
+ * descriptor size (no scaling on disp 0). Vote bits -> layer mask: 0 -> GR0 0x04, 1 -> 0x08,
+ * 2 -> GR2 0x20, 3 -> GR1 0x10, 4/5 -> video 0x01/0x02. Slots 16 and 18 start at 0xFB (GR2 off);
+ * the output switch 0x11CE30C80 sets slot 16 and set-descriptor raises slot 18 to 0xFF. */
+#define S5II_DISP_LAYER_GET_VA       0x11CE2F710UL /* (disp, slot, u8 *out): slot 0x15 = AND of all */
+#define S5II_DISP_LAYER_GET_SIG0     0xA9BE53F3U   /* stp x19, x20, [sp, #-0x20]! */
+#define S5II_DISP_LAYER_GET_SIG1     0x2A0103F4U   /* mov w20, w1 */
+#define S5II_DISP_LAYER_AND_SLOT     0x15U
+#define S5II_DISP_HL_SET_DESC_VA     0x11CE30720UL /* (desc*, cb): synchronous when cb is 0 */
+#define S5II_DISP_HL_SET_DESC_SIG0   0xD10103FFU   /* sub sp, sp, #0x40 */
+#define S5II_DISP_HL_SET_DESC_SIG2   0xAA0003F3U   /* mov x19, x0 */
+#define S5II_DISP_HL_SET_ADDR_VA     0x11CE309D0UL /* (disp, plane, addr, pitch, cb): synchronous when cb is 0 */
+#define S5II_DISP_HL_SET_ADDR_SIG0   0xA9B953F3U   /* stp x19, x20, [sp, #-0x70]! */
+#define S5II_DISP_HL_SET_ADDR_SIG1   0xA9015BF5U   /* stp x21, x22, [sp, #0x10] */
+#define S5II_DISP_HL_DESC_TBL_LIT    0x11CE309B8UL /* literal holding the descriptor table address */
+#define S5II_DISP_HL_DESC_TBL_VA     0x115CF28E0UL /* [disp][2] x 0x28 B: [0] plane 6, [1] any other plane */
+#define S5II_DISP_OUTPUT_IS1_VA      0x11F053C70UL /* () -> 1 when the stock image goes to disp 1 (1280x960) */
+#define S5II_DISP_OUTPUT_IS1_SIG0    0xF81B0FFEU   /* str x30, [sp, #-0x50]! */
+#define S5II_DISP_PLANE_GR2          0x15U
+#define S5II_DISP_PLANE_VOTE_BIT     0x04U         /* vote bit for plane 0x15 */
+#define S5II_DISP_PLANE_SLOT_STOCK   9U            /* the stock GR2 owner's slot */
+/* Stock "hide plane 0x15": gets slot 9, clears bit 2, sets it. While Lightbulb owns the plane the
+ * register move that carries the cleared value becomes `orr w2, w19, #4`, so the call keeps it on. */
+#define S5II_DISP_PLANE_HIDE_FN_VA   0x11F051140UL
+#define S5II_DISP_PLANE_HIDE_FN_W0   0xA9BE7BF3U   /* stp x19, x30, [sp, #-0x20]! */
+#define S5II_DISP_PLANE_HIDE_SITE_VA 0x11F051174UL
+#define S5II_DISP_PLANE_HIDE_STOCK   0x2A1303E2U   /* mov w2, w19 */
+#define S5II_DISP_PLANE_HIDE_PATCH   0x321E0262U   /* orr w2, w19, #4 */
+#define S5II_DISP_PLANE_SITE_NEXT    0x52800121U   /* mov w1, #9: the word after both patch sites */
+/* Stock display-state routine (around 0x11EF38680, several runs a second while Lightbulb is up):
+ * it works out the slot 9 value it wants (0xFB at 0x11EF387EC / 0x11EF38A14, 0xCB at 0x11EF387B8,
+ * both with the plane 0x15 bit clear) and writes it at 0x11EF386F8 whenever slot 9 differs. The
+ * register move before that call gets the same patch as the hide routine. Seen on the camera
+ * 2026-12-12: slot 9 back to 0xFB every 50-200 ms. */
+#define S5II_DISP_PLANE_STATE_SITE_VA 0x11EF386ECUL /* mov w2, w19 */
+/* Each pipe has one graphics layer in hardware, and a per-pipe mode picks what feeds it: mode 0
+ * = GR0 (layer 0x04, CLUT8), mode 1 = plane 0x15 (layer 0x20, ARGB8888). The mask apply step
+ * (0x11DA3F10C) only enables layer 0x20 in mode 1; the LCD runs in mode 0. 0x11CE30C80(disp, mode)
+ * is the stock switch (called with (0, 1) at 0x11F052710 and (0, 0) at 0x11F051B80): it votes
+ * slots 16/17/18 to 0xBA/0xBE/0xBB, has the display task change the mode, waits on an event flag
+ * (3 s timeout), then sets slot 16 to 0xBE (mode 1) or 0xBB (mode 0). Returns 0 when done. */
+#define S5II_DISP_GR_MODE_SET_VA     0x11CE30C80UL
+#define S5II_DISP_GR_MODE_SET_SIG0   0xA9B953F3U   /* stp x19, x20, [sp, #-0x70]! */
+#define S5II_DISP_GR_MODE_SET_SIG2   0x2A0103F4U   /* mov w20, w1 */
+#define S5II_DISP_GR_MODE_TBL_LIT    0x11DA3BF10UL /* literal of the mode getter 0x11DA3BEF0 */
+#define S5II_DISP_GR_MODE_TBL_VA     0x117CE0CB8UL /* u32 mode per pipe */
+#define S5II_DISP_CLUT_VA            0x11E8A0640UL /* live Port-2 CLUT8 palette, 256 x 0xAARRGGBB */
+
+/* Cave base & volatile button-boot guard + live telemetry breadcrumbs (outside 180 MiB video ring!) */
+#define S5II_CAVE_BASE_VA            0x11FCF0000UL
+#define S5II_CAVE_BTN_BUSY_VA        0x11FCF0280UL
+#define S5II_CAVE_BTN_MAGIC_VA       0x11FCF0284UL /* 0x424F4F54 ('BOOT') when armed */
+#define S5II_CAVE_BTN_K19_VA         0x11FCF0288UL /* total k19 key packets observed by stub */
+#define S5II_CAVE_BTN_TRIG_VA        0x11FCF028CUL /* times AF-ON+DISP chord triggered */
+#define S5II_CAVE_BTN_OPEN_RC_VA     0x11FCF0290UL /* last DFS_Open rc */
+#define S5II_CAVE_BTN_READ_B_VA      0x11FCF0294UL /* last BULB.TXT bytes read */
+#define S5II_CAVE_BTN_MAIN_RC_VA     0x11FCF0298UL /* last lantern_main rc */
+#define S5II_CAVE_BTN_MAGIC_VAL      0x424F4F54U
+
+/* UI config block (photo style names/flags read by kern_hud_provider.c) */
+#define S5II_UI_CONFIG_VA            0x11608CBE0UL
+
+/* DISP Pipe-1 MMIO (read-only) */
+#define S5II_DISP_PIPE1_BLEND        0x16485480UL
+#define S5II_DISP_PIPE1_GR0_ADDR     0x16486440UL
+#define S5II_DISP_PIPE1_GR1_ADDR     0x16487440UL
+
+/* TSK4302 native input hook & cave anchors */
+#define S5II_OP66_HANDLER_VA         0x11FCF02D0UL
+#define S5II_OP66_HANDLER_STOCK      0xAA0003E4U
+#define S5II_TSK4302_IN_VA           0x11D0ABA10UL
+#define S5II_TSK4302_IN_STOCK        0x97FFFCACU
+#define S5II_TSK4302_ORIG_IN_VA      0x11D0AACC0UL
+#define S5II_TSK4302_SITE_B_VA       0x11D0ABB80UL
+#define S5II_TSK4302_SITE_B_STOCK    0x97F09EBCU
+#define S5II_CAVE_TRAMP_IN_VA        0x11FCF0270UL
+#define S5II_CAVE_TRAMP_DISP_VA      0x11FCF0230UL /* 16 B the Stage-1 loader never touches; must be zero */
+
+/* Display commit path (FW 3.7, from the runtime dump). Both functions return early for
+ * pipe > 3 or a plane other than 4 (GR0) / 8 (GR1), copy the request into the per-pipe shadow
+ * (0x30 B: +0 plane, +8 buffer address, ...) and, when the pipe is idle, commit it. Only these
+ * four call sites reach them; the hook sends the calls through one cave stub. */
+#define S5II_DISP_SET_DESC_VA        0x11DA40A70UL /* (pipe, plane, desc*): desc+0 = buffer address */
+#define S5II_DISP_SET_DESC_W0        0xF100005FU   /* cmp x2, #0 */
+#define S5II_DISP_SET_ADDR_VA        0x11DA40BC0UL /* (pipe, plane, address) */
+#define S5II_DISP_SET_ADDR_W0        0x71000C1FU   /* cmp w0, #3 */
+#define S5II_DISP_SITE_DESC_A_VA     0x11DA3B7D0UL /* deferred-request apply */
+#define S5II_DISP_SITE_DESC_A_STOCK  0x940014A8U
+#define S5II_DISP_SITE_DESC_B_VA     0x11DA4E950UL /* display task command dispatch */
+#define S5II_DISP_SITE_DESC_B_STOCK  0x97FFC848U
+#define S5II_DISP_SITE_ADDR_A_VA     0x11DA3B7B4UL
+#define S5II_DISP_SITE_ADDR_A_STOCK  0x94001503U
+#define S5II_DISP_SITE_ADDR_B_VA     0x11DA4E964UL
+#define S5II_DISP_SITE_ADDR_B_STOCK  0x97FFC897U
+#define S5II_DISP_SHADOW_VA          0x117CE1F30UL /* 0x30 B per pipe */
+#define S5II_DISP_COMMITTED_VA       0x117CE1D30UL /* 0x28 B per pipe */
+#define S5II_DISP_GR0_ADDR_REG(p)    (0x16482440UL + (uintptr_t)(p) * 0x4000UL)
+
+/* RTOS DFS API (OSAL tasks only! x3 is uint32_t *actual_bytes_out) */
+#define S5II_DFS_VOL_TBL             0x115D48A38UL
+#define S5II_DFS_OPEN_VA             0x11CF325D0UL
+#define S5II_DFS_CLOSE_VA            0x11CF32750UL
+#define S5II_DFS_READ_VA             0x11CF32880UL
+#define S5II_DFS_WRITE_VA            0x11CF32A40UL
+#define S5II_DFS_SEEK_VA             0x11CF32C10UL
+#define S5II_DFS_GETPOS_VA           0x11CF32D60UL
+#define S5II_DFS_RENAME_VA           0x11CF32E80UL
+#define S5II_DFS_DELETE_VA           0x11CF32FE0UL  /* DFS cmd 0x11: delete file */
+#define S5II_DFS_TRUNC_VA            0x11CF33220UL  /* DFS cmd 0x13: truncate file */
+#define S5II_DFS_COMBINE_VA          0x11CF334B0UL  /* DFS cmd 0x15: join .mvd + .mdt */
+#define S5II_DFS_GETATTR_VA          0x11CF33880UL  /* DFS cmd 0x18: get file attr */
+#define S5II_DFS_SETATTR_VA          0x11CF339B0UL  /* DFS cmd 0x19: set file attr */
+#define S5II_DFS_GETFILESIZE_VA      0x11CF33E90UL
+#define S5II_DFS_AVWRITE_ASYNC7_VA   0x11CF343A0UL  /* CFS_WriteStream 7-arg async AV write */
+#define S5II_DFS_AVWRITE_ASYNC_VA    0x11CF34510UL  /* CFS_WriteStream tail 8-arg async AV write */
+#define S5II_DFS_AVSEEK_VA           0x11CF34E60UL  /* CFS_WriteStream AV seek */
+#define S5II_DFS_AVOPEN_VA           0x11CF34F90UL
+#define S5II_DFS_AVSTART_VA          0x11CF35130UL
+#define S5II_DFS_AVCLOSE_VA          0x11CF35250UL
+#define S5II_DFS_AVINFO_VA           0x11CF35D40UL
+/* Proven 4,080 B zeroed .app .text alignment cave (0x11CB2A310..0x11CB2B2FF),
+ * 0 refs in rtdump, ~4 MiB from DFS_API.c (single B instruction range). */
+#define S5II_DMOV_CAVE_VA            0x11CB2A400UL
+#define S5II_DMOV_HOOK_COUNT         20U
+
+/* T-Kernel 2.0 SMP & OSAL task APIs */
+#define S5II_TK_CRE_TSK_VA           0x10F9595A0UL
+#define S5II_TK_STA_TSK_VA           0x10F959D80UL
+#define S5II_TK_EXD_TSK_VA           0x10F959840UL
+#define S5II_TK_SLP_TSK_VA           0x10F959CE0UL
+#define S5II_OSAL_DLY_TSK_VA         0x11CA37064UL
+
+/* Cirrus CS47L35 RO register read API */
+#define S5II_CRUS_BUS_LOCK_VA        0x11D16A3B0UL
+#define S5II_CRUS_REG_READ_VA        0x11D16A600UL
+#define S5II_CRUS_BUS_UNLOCK_VA      0x11D16A420UL
+
+/* Milbeaut M20V GPIO & IM_PRO SEN/P2M/PWCH/SRO MMIO (read-only 32-bit ldr + dsb ld) */
+#define S5II_GPIO_MAIN_PDR           0x0D151000UL
+#define S5II_GPIO_MAIN_PORTS         26
+#define S5II_GPIO_PMC_PDR            0x0DFFB000UL
+#define S5II_GPIO_PMC_PORTS          8
+
+#define S5II_IMPRO_SENTOP_BASE       0x16000000UL
+#define S5II_IMPRO_P2M0_BASE         0x16006800UL  /* FW 3.7 SEN.P2M[0..7], stride 0x100 */
+#define S5II_IMPRO_PWCH0_BASE        0x16007000UL  /* FW 3.7 SEN.PWCH[0..7], stride 0x100 */
+#define S5II_IMPRO_PWCH1_BASE        0x16007100UL  /* SEN.PWCH[1] = PWCH0 + 0x100 */
+#define S5II_IMPRO_SROTOP_BASE       0x16100000UL  /* FW 3.7 SRO[0..2].SROTOP (verified dump_SRO_SROTOP) */
+#define S5II_IMPRO_SRO_STRIDE        0x00008000UL
+#define S5II_IMPRO_SRO0_P2M0_BASE    0x16103C00UL  /* FW 3.7 SRO[u].P2M[0..1], +u*0x8000 +ch*0x100 */
+#define S5II_IMPRO_SRO0_PWCH0_BASE   0x16103E00UL  /* FW 3.7 SRO[u].PWCH[0..1], +u*0x8000 +ch*0x100 */
+#define S5II_IMPRO_B2BTOP_BASE       0x16200000UL  /* FW 3.7 B2B[0..2].B2BTOP, +u*0x8000 */
+#define S5II_IMPRO_B2B_STRIDE        0x00008000UL
+#define S5II_IMPRO_B2B0_P2M0_BASE    0x16202500UL  /* FW 3.7 B2B[u].P2M[0..1], +u*0x8000 +ch*0x100 */
+#define S5II_IMPRO_B2B0_PWCH0_BASE   0x16202A00UL  /* FW 3.7 B2B[u].PWCH[0..1], +u*0x8000 +ch*0x100 */
+#define S5II_B2R_PIPE0_MMIO          0x16220A90UL  /* 64-bit B2R Pipe-0 DDR input addr */
+#define S5II_B2R_PIPE1_MMIO          0x16221A90UL  /* 64-bit B2R Pipe-1 DDR input addr */
+#define S5II_B2R_PIPE0_BSS           0x117D18BC0UL /* B2R Pipe-0 .bss shadow */
+#define S5II_B2R_PIPE1_BSS           0x117D18C18UL /* B2R Pipe-1 .bss shadow */
+
+/* ============================================================================
+ * param0 Boot Control Bits (passed via cave 0x4_1FCF_0200)
+ * ============================================================================ */
+#define LANTERN_PARAM_DUR_MASK       0x0000FFFFUL  /* 0 = unlimited */
+#define LANTERN_PARAM_BG_MODE        (1UL << 18)   /* return to op 0x66 immediately (USB-live mode) */
+#define LANTERN_PARAM_NO_SUPPRESS    (1UL << 19)
+#define LANTERN_PARAM_NO_NATIVE_KEY  (1UL << 20)
+#define LANTERN_PARAM_HIDE_GR1       (1UL << 21)
+/* param0 bit 22 was AUDIO_ENABLE, retired in strip batch C */
+#define LANTERN_PARAM_START_HIDDEN   (1UL << 27)   /* warm auto-start: boot straight to ready-dot */
+
+/* Verified S5 II (MC8223-FW3.7) warm-resume stage-1 retention & power-switch constants:
+ * loader1 (0x0820_21E8) skips reloading 0x4_0F92_6000..0x4_0F9E_1BFF on warm resume. */
+#define S5II_WARM_STUB_VA            0x10F937600UL /* 2,880 B zero cave 0x1_0F93_7450..0x7F8F */
+#define S5II_WARM_STUB_CAP           1536U
+#define S5II_WARM_ANCHOR0_VA         0x10F938530UL
+#define S5II_WARM_ANCHOR0_WORD       0x94002C8CU   /* bl 0x10f943760 (start main app task) */
+#define S5II_WARM_ANCHOR1_VA         0x10F938534UL
+#define S5II_WARM_ANCHOR1_WORD       0x12800000U   /* mov w0, #-1 */
+#define S5II_WARM_HOOK_VA            0x10F938538UL
+#define S5II_WARM_HOOK_STOCK         0x9400122EU   /* bl 0x10f93cdf0 (osal_slp_tsk(-1)) */
+#define S5II_WARM_HOOK_ARMED         0x97FFFC32U   /* bl 0x10f937600 (warm_boot_entry) */
+
+/* ============================================================================
+ * USB RIG! Status Page (0x4_C8C0_F000) & Command Page (0x4_C8C0_F100)
+ * ============================================================================ */
+#define LANTERN_STATUS_MAGIC_RUN     0x4C424F01U   /* "LBO\x01" running */
+#define LANTERN_STATUS_MAGIC_EXIT    0x4C424F02U   /* "LBO\x02" clean exit */
+#define LANTERN_STATUS_MAGIC_ERR     0x4C424FEEU   /* "LBO\xEE" error */
+
+#define LANTERN_CMD_MAGIC            0x52494721U   /* "RIG!" */
+
+typedef enum {
+    RIG_CMD_NONE               = 0,
+    RIG_CMD_MOD_LIST           = 1,
+    RIG_CMD_MOD_LAUNCH         = 2,   /* arg0 = module index */
+    RIG_CMD_MOD_STOP           = 3,   /* stop active module -> return to Home */
+    RIG_CMD_JOB_LIST           = 4,
+    RIG_CMD_JOB_RESULT         = 5,   /* arg0 = job_id */
+    RIG_CMD_KEY_EVENT          = 6,   /* arg0 = button_id, arg1 = pressed(1/0) */
+    RIG_CMD_INJECT_EXPORT_FAIL = 7,   /* arg0 = 1/0 */
+    /* 8 was RIG_CMD_INJECT_MISSING_REG, retired in strip batch D */
+    /* 11 was RIG_CMD_FRAME_PROBE, retired in strip batch D */
+    RIG_CMD_RECOVERY_AUDIT     = 12,  /* read-only anchor/GR1/Port2 health JSON */
+    RIG_CMD_QUIT               = 99,  /* ordered full shutdown */
+} lantern_rig_cmd_t;
+
+typedef struct {
+    volatile uint32_t magic;           /* +0x00: LANTERN_STATUS_MAGIC_* */
+    volatile uint32_t heartbeat;       /* +0x04 */
+    volatile uint32_t uptime_ms;       /* +0x08: 24 MHz CNTVCT ms */
+    volatile uint32_t active_mod_id;   /* +0x0C: 0xFFFFFFFF = Home */
+    volatile uint32_t active_mod_state;/* +0x10 */
+    volatile uint32_t active_jobs;     /* +0x14 */
+    volatile uint32_t total_jobs;      /* +0x18 */
+    volatile uint32_t reserved_1c;   /* +0x1C: was dataset_count, layout kept */
+    volatile uint32_t log_len;         /* +0x20 */
+    volatile uint32_t loaded_size;     /* +0x24 */
+    volatile uint32_t param0;          /* +0x28 */
+    volatile uint32_t shell_tskid;     /* +0x2C */
+    volatile uint32_t kheap_used;      /* +0x30 */
+    volatile uint32_t arena_peak;      /* +0x34 */
+    volatile uint32_t gr1_hidden;      /* +0x38 */
+    volatile uint32_t tsk4302_hooked;  /* +0x3C */
+    volatile uint32_t reserved_40;     /* +0x40: was audio_active, layout kept */
+    volatile uint32_t last_cmd_seq;    /* +0x44 */
+    volatile int32_t  last_cmd_rc;     /* +0x48 */
+    volatile uint32_t exit_code;       /* +0x4C */
+    volatile uint32_t anchor_audit_ok; /* +0x50 */
+    volatile uint32_t reserved_54;     /* +0x54: was a launch counter, kept for layout */
+    volatile uint32_t reserved_58;         /* +0x58: was exports, layout kept */
+    volatile uint32_t err_count;       /* +0x5C */
+    volatile uint32_t reserved_60;     /* +0x60: was a run counter, kept for layout */
+    volatile uint32_t reserved_64;/* +0x64: was last_frame_status, layout kept */
+    volatile uint32_t home_active_ms;  /* +0x68: Home active-mode ms (A9 budget) */
+    volatile uint32_t home_idle_ms;    /* +0x6C: Home low-power idle ms (A9 budget) */
+    volatile uint32_t reserved_70;     /* +0x70: was audio_cb_hits, layout kept */
+    volatile uint32_t runtime_degraded;/* +0x74: 1 if settle deadline missed (A2) */
+    volatile uint32_t reserved_78;     /* +0x78: was dump_active, kept for layout */
+    volatile uint32_t reserved_7c;     /* +0x7C: was dump_chunks */
+    volatile uint64_t reserved_80;     /* +0x80: was dump_bytes */
+    volatile uint64_t reserved_88;     /* +0x88: was dump_total */
+    volatile uint32_t reserved_90;     /* +0x90: was dump_errors */
+    volatile uint32_t reserved_94;     /* +0x94: was dump_eta_ms */
+    /* Append-only extension. Legacy clients read the original 152 bytes. */
+    volatile uint32_t reserved_98;     /* +0x98: was rt_export_version */
+    volatile uint32_t reserved_9c;     /* +0x9C: was rt_export_bytes */
+} lantern_status_page_t;
+
+typedef struct {
+    volatile uint32_t magic;            /* +0x00: LANTERN_CMD_MAGIC ("RIG!") */
+    volatile uint32_t seq;              /* +0x04: host increments after writing cmd/args/payload */
+    volatile uint32_t ack_seq;          /* +0x08: kernel sets = seq when handled */
+    volatile uint32_t cmd;              /* +0x0C: lantern_rig_cmd_t */
+    volatile uint32_t arg0;             /* +0x10 */
+    volatile uint32_t arg1;             /* +0x14 */
+    volatile int32_t  result_rc;        /* +0x18: 0 = OK, <0 = error */
+    volatile uint32_t result_len;       /* +0x1C: ASCII bytes in result_buf */
+    volatile char     result_buf[1024]; /* +0x20: JSON / ASCII response */
+    volatile uint32_t payload_len;      /* +0x420: optional payload bytes */
+    volatile char     payload[2048];    /* +0x424: host->camera payload text */
+} lantern_cmd_page_t;
+
+_Static_assert(sizeof(lantern_status_page_t) == 160, "status page layout mismatch (update rig.py/rigd.py)");
+_Static_assert(sizeof(lantern_status_page_t) <= LANTERN_STATUS_SIZE, "status page > 256B");
+_Static_assert(sizeof(lantern_cmd_page_t) <= LANTERN_CMD_SIZE, "cmd page > 3840B");
+
+#endif /* LANTERN_MEM_H */
