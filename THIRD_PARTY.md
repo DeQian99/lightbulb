@@ -1,35 +1,7 @@
-# Other people's work in this repository
+# 第三方声明
 
-| What | Where | License |
-|---|---|---|
-| [doomgeneric](https://github.com/ozkl/doomgeneric) (changed: no floating-point math) | `doom/generic/` | GPL-2.0 |
-| [Dear ImGui](https://github.com/ocornut/imgui) | `studio/third_party/imgui/` | MIT |
-| [nlohmann/json](https://github.com/nlohmann/json) | `studio/third_party/nlohmann/` | MIT |
-| [Inter](https://github.com/rsms/inter) | `studio/assets/fonts/`, `site/fonts/` | OFL-1.1 |
-| [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono) | `studio/assets/fonts/`, `site/fonts/` | Apache-2.0 / OFL-1.1, see the file there |
-| [Source Serif 4](https://github.com/adobe-fonts/source-serif) (subset, renamed Lightbulb Serif) | `site/fonts/serif-*` | OFL-1.1 |
+上游：[LoredCast/lightbulb](https://github.com/LoredCast/lightbulb)，GPL-2.0。本仓的 HUD 代码、读数映射与方法是我在上游壳子上的工作，许可同为 GPL-2.0，见根目录 LICENSE。
 
-Downloaded while building, not stored here:
+构建时下载、不在仓里的：SDL 3（Zlib）、libusb（LGPL-2.1-or-later）、pyusb。
 
-| What | License |
-|---|---|
-| [SDL 3](https://github.com/libsdl-org/SDL) | Zlib |
-| [libusb](https://github.com/libusb/libusb) (built into the Windows and Android apps) | LGPL-2.1-or-later |
-| [WinFsp](https://github.com/winfsp/winfsp) FUSE headers and import library (Windows `lightbulb-vdng.exe`; WinFsp itself is installed separately) | GPL-3.0 with the WinFsp FLOSS exception |
-| [Freedoom](https://freedoom.github.io/) (game data, for tests) | BSD-3-Clause |
-
-Earlier projects this research learned from (no code included):
-
-[Magix Lumix](https://www.eoshd.com/comments/topic/90652-magic-lumix-panasonic-s9-s5-ii-gx80-officially-hacked/) Thanks for the inspiration of getting it started and showing that it is possible!
-[lumix-fullframe-reverse](https://github.com/ShaoCI-Hz/lumix-fullframe-reverse),
-[lumix-g97-reverse](https://github.com/HNGSeries/lumix-g97-reverse),
-[s5-unlocker](https://github.com/rileydeacon/s5-unlocker).
-
-Panasonic, LUMIX and Apple ProRes are trademarks of their owners. This project is not connected to them.
-
-## Design assets not included
-
-GPT-generated design image packs, baked sprite packs (LBUI.BIN), raw device
-logs and RAM memory snapshots are NOT included in this repository and are not
-licensed here. Interface code references an external asset file that users
-are trademarks of their owners; layouts were studied as visual references only.
+松下、LUMIX 是各自权利人的商标。本项目与松下无关。
