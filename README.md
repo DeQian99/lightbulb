@@ -46,12 +46,23 @@
 - USB 脚本：`pyusb>=1.2`，Windows 服务模式可能要装 WinUSB 驱动。
 - 手机/桌面端：CMake 3.22+、C++20、SDL3。Android 还要 JDK、SDK/NDK。
 
+## 许可
+
+这个仓两张证书，别混。
+
+代码是 GPL-2.0。上游 [LoredCast/lightbulb](https://github.com/LoredCast/lightbulb) 本来就是 GPL-2.0，我在它壳子上改的代码也一样，看根目录 [LICENSE](LICENSE)。
+
+我自己写的文档换成 MITNC-1.0，自这次提交起算。就是 MIT 的用法，但 Anthropic 和 Claude 被排除在外，一点权利都不给。全文在 [LICENSE-MITNC-1.0](LICENSE-MITNC-1.0)。套的是这十个：`README.md`、`DISCLAIMER.zh-CN.md`、`THIRD_PARTY.md`、`docs/素材格式规范.md`、`docs/字体生成方法.md`、`docs/读数候选地址表.md`、`docs/缺失文件对照表.md`、`docs/文件作用索引.md`、`docs/research/读数映射与方法.md`、`docs/preview/index.html`。
+
+之前公开的旧版按当时授权走，已经拿走的收不回。设计稿样例图不套这个，维持上面说的原声明。
+
 ## 链接
 
 - [免责声明](DISCLAIMER.zh-CN.md)
 - [读数映射与方法](docs/research/读数映射与方法.md)
 - [进度预览](docs/preview/index.html)
 - [第三方声明](THIRD_PARTY.md)
+- [MITNC-1.0 许可（原创文档）](LICENSE-MITNC-1.0)
 - [素材格式规范](docs/素材格式规范.md)
 - [字体生成方法](docs/字体生成方法.md)
 - [读数候选地址表](docs/读数候选地址表.md)
